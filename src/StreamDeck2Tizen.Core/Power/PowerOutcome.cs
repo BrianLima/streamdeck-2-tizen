@@ -7,5 +7,6 @@ public enum PowerOutcome
     IgnoredWhileTransitioning,
     TimedOut,
     NotPaired,
-    WakeOnLanUnavailable
+    WakeOnLanUnavailable,
+    RemoteUnavailable
 }

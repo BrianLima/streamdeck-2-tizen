@@ -143,6 +143,33 @@ public sealed class TvRemoteTests
             new ScriptedRemoteChannel(ChannelMessages.Connected(Token)) { NeverFinishesSending = true });
 
     [Fact]
+    public async Task Failure_to_connect_means_the_key_was_not_sent() =>
+        Assert.False(await KeyMayHaveBeenSentAfter(
+            TimeSpan.Zero, new ScriptedRemoteChannel { ConnectFailure = new WebSocketException() }));
+
+    [Fact]
+    public async Task Slow_connection_means_the_key_was_not_sent() =>
+        Assert.False(await KeyMayHaveBeenSentAfter(
+            TvTimings.WebSocketConnectTimeout, new ScriptedRemoteChannel { NeverConnects = true }));
+
+    [Fact]
+    public async Task Silent_tv_means_the_key_was_not_sent() =>
+        Assert.False(await KeyMayHaveBeenSentAfter(
+            TvTimings.WebSocketConnectTimeout, new ScriptedRemoteChannel(ChannelMessages.Ready)));
+
+    [Fact]
+    public async Task Failure_to_send_means_the_key_may_have_been_sent() =>
+        Assert.True(await KeyMayHaveBeenSentAfter(
+            TimeSpan.Zero,
+            new ScriptedRemoteChannel(ChannelMessages.Connected(Token)) { SendFailure = new WebSocketException() }));
+
+    [Fact]
+    public async Task Stuck_send_means_the_key_may_have_been_sent() =>
+        Assert.True(await KeyMayHaveBeenSentAfter(
+            TvTimings.WebSocketSendTimeout,
+            new ScriptedRemoteChannel(ChannelMessages.Connected(Token)) { NeverFinishesSending = true }));
+
+    [Fact]
     public async Task Caller_cancellation_while_connecting_propagates() =>
         await AssertCallerCancellationPropagates(new ScriptedRemoteChannel { NeverConnects = true });
 
@@ -201,6 +228,14 @@ public sealed class TvRemoteTests
         var press = Press(channel);
         time.Advance(TvTimings.KeyDeliveryGrace);
         await press;
+    }
+
+    private async Task<bool> KeyMayHaveBeenSentAfter(TimeSpan elapsed, ScriptedRemoteChannel channel)
+    {
+        var press = Press(channel);
+        time.Advance(elapsed);
+
+        return (await Assert.ThrowsAsync<TvUnreachableException>(() => press)).KeyMayHaveBeenSent;
     }
 
     private async Task AssertUnreachableBecauseOf(Exception failure, ScriptedRemoteChannel channel)

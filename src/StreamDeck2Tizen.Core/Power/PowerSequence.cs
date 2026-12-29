@@ -1,4 +1,3 @@
-using System.Net;
 using StreamDeck2Tizen.Core.Remote;
 using StreamDeck2Tizen.Core.Status;
 using StreamDeck2Tizen.Core.Tv;
@@ -13,6 +12,8 @@ public sealed class PowerSequence(
     PowerTransitionGuard guard,
     TimeProvider time)
 {
+    private readonly PowerConfirmation confirmation = new(probe, time);
+
     public async Task<PowerOutcome> RunAsync(TvAddress tv, string? token, IPowerPolicy policy, CancellationToken ct)
     {
         if (!guard.TryEnter(tv.Ip))
@@ -20,43 +21,37 @@ public sealed class PowerSequence(
             return PowerOutcome.IgnoredWhileTransitioning;
         }
 
-        try
-        {
-            return await ReachAsync(tv, token, policy, ct);
-        }
-        finally
-        {
-            guard.Release(tv.Ip);
-        }
+        using var hold = new TransitionHold(guard, tv.Ip);
+        return await ReachAsync(tv, token, policy, hold, ct);
     }
 
-    private async Task<PowerOutcome> ReachAsync(TvAddress tv, string? token, IPowerPolicy policy, CancellationToken ct)
+    private async Task<PowerOutcome> ReachAsync(
+        TvAddress tv, string? token, IPowerPolicy policy, TransitionHold hold, CancellationToken ct)
     {
         var command = policy.Decide(await probe.ProbeAsync(tv.Ip, ct));
-
-        if (command == PowerCommand.DoNothing)
-        {
-            return PowerOutcome.AlreadyThere;
-        }
+        var outcome = PowerOutcome.AlreadyThere;
 
         for (; command != PowerCommand.DoNothing; command = policy.FallbackAfter(command))
         {
-            guard.Renew(tv.Ip);
-            var outcome = command == PowerCommand.SendPowerKey
-                ? await PressPowerKeyAsync(tv, token, policy, ct)
-                : await WakeAsync(tv, policy, ct);
+            hold.Renew();
+            outcome = command == PowerCommand.SendPowerKey
+                ? await PressPowerKeyAsync(tv, token, policy, hold, ct)
+                : await WakeAsync(tv, policy, hold, ct);
 
-            if (outcome != PowerOutcome.TimedOut)
+            if (!AllowsFallback(outcome))
             {
                 return outcome;
             }
         }
 
-        return PowerOutcome.TimedOut;
+        return outcome;
     }
 
+    private static bool AllowsFallback(PowerOutcome outcome) =>
+        outcome is PowerOutcome.TimedOut or PowerOutcome.RemoteUnavailable;
+
     private async Task<PowerOutcome> PressPowerKeyAsync(
-        TvAddress tv, string? token, IPowerPolicy policy, CancellationToken ct)
+        TvAddress tv, string? token, IPowerPolicy policy, TransitionHold hold, CancellationToken ct)
     {
         // Connecting without a token would make the TV show its Allow prompt.
         if (token is null)
@@ -72,43 +67,55 @@ public sealed class PowerSequence(
         {
             return PowerOutcome.NotPaired;
         }
+        catch (TvUnreachableException e) when (!e.KeyMayHaveBeenSent)
+        {
+            return PowerOutcome.RemoteUnavailable;
+        }
         catch (TvUnreachableException)
         {
-            return PowerOutcome.TimedOut;
+            // The key may have arrived, so the TV's state decides.
+        }
+        catch
+        {
+            hold.CommandMayHaveBeenSent();
+            throw;
         }
 
-        return await ConfirmAsync(tv.Ip, policy, ct);
+        return await ConfirmAsync(tv, policy, hold, ct);
     }
 
-    private async Task<PowerOutcome> WakeAsync(TvAddress tv, IPowerPolicy policy, CancellationToken ct)
+    private async Task<PowerOutcome> WakeAsync(
+        TvAddress tv, IPowerPolicy policy, TransitionHold hold, CancellationToken ct)
     {
         if (tv.Mac is null)
         {
             return PowerOutcome.WakeOnLanUnavailable;
         }
 
-        await wakeOnLan.WakeAsync(tv.Mac, ct);
-        return await ConfirmAsync(tv.Ip, policy, ct);
-    }
-
-    private async Task<PowerOutcome> ConfirmAsync(IPAddress tv, IPowerPolicy policy, CancellationToken ct)
-    {
-        var attempted = time.GetTimestamp();
-
-        while (HasTimeForAnotherProbe(attempted))
+        try
         {
-            await Task.Delay(TvTimings.PowerConfirmationInterval, time, ct);
-            guard.Renew(tv);
-
-            if (policy.IsReached(await probe.ProbeAsync(tv, ct)))
-            {
-                return PowerOutcome.Reached;
-            }
+            await wakeOnLan.WakeAsync(tv.Mac, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            hold.CommandMayHaveBeenSent();
+            throw;
         }
 
-        return PowerOutcome.TimedOut;
+        return await ConfirmAsync(tv, policy, hold, ct);
     }
 
-    private bool HasTimeForAnotherProbe(long attempted) =>
-        time.GetElapsedTime(attempted) + TvTimings.PowerConfirmationInterval <= TvTimings.PowerConfirmationWindow;
+    private async Task<PowerOutcome> ConfirmAsync(
+        TvAddress tv, IPowerPolicy policy, TransitionHold hold, CancellationToken ct)
+    {
+        hold.CommandMayHaveBeenSent();
+
+        if (!await confirmation.WaitUntilReachedAsync(tv.Ip, policy, hold, ct))
+        {
+            return PowerOutcome.TimedOut;
+        }
+
+        hold.StateConfirmed();
+        return PowerOutcome.Reached;
+    }
 }

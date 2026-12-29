@@ -7,8 +7,17 @@ internal sealed class TimeLimitedChannel(IRemoteChannel channel, TimeProvider ti
     public Task ConnectAsync(Uri uri, CancellationToken caller) =>
         WithinAsync(TvTimings.WebSocketConnectTimeout, ct => channel.ConnectAsync(uri, ct), caller);
 
-    public Task SendAsync(string text, CancellationToken caller) =>
-        WithinAsync(TvTimings.WebSocketSendTimeout, ct => channel.SendAsync(text, ct), caller);
+    public async Task SendAsync(string text, CancellationToken caller)
+    {
+        try
+        {
+            await WithinAsync(TvTimings.WebSocketSendTimeout, ct => channel.SendAsync(text, ct), caller);
+        }
+        catch (TvUnreachableException e)
+        {
+            throw TvUnreachableException.WhileSending(e.InnerException);
+        }
+    }
 
     public async Task<ChannelEvent> WaitForAnswerAsync(TimeSpan limit, CancellationToken caller)
     {

@@ -10,8 +10,8 @@ public sealed class PowerTransitionGuardTests
 
     private static readonly IPAddress Tv = IPAddress.Parse("192.168.1.20");
     private static readonly IPAddress OtherTv = IPAddress.Parse("192.168.1.21");
-    private static readonly TimeSpan AlmostExpired = TimeSpan.FromSeconds(9.9);
-    private static readonly TimeSpan BeforeExpiry = TimeSpan.FromSeconds(9);
+    private static readonly TimeSpan AlmostExpired = TvTimings.PowerTransitionGuard - TimeSpan.FromTicks(1);
+    private static readonly TimeSpan BeforeExpiry = TvTimings.PowerTransitionGuard - TimeSpan.FromSeconds(1);
 
     private readonly FakeTimeProvider time = new();
     private readonly PowerTransitionGuard guard;

@@ -11,11 +11,14 @@ public sealed class FakeTvRemote : ITvRemote
 
     public Action WhileSending { get; set; } = () => { };
 
+    public CancellationToken LastToken { get; private set; }
+
     public IReadOnlyList<(IPAddress Tv, string? Token, string KeyCode)> Attempts => attempts;
 
     public Task SendKeyAsync(IPAddress tv, string? token, string keyCode, CancellationToken ct)
     {
         attempts.Add((tv, token, keyCode));
+        LastToken = ct;
         WhileSending();
         return Failure is null ? Task.CompletedTask : Task.FromException(Failure);
     }
