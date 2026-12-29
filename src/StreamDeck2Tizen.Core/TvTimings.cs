@@ -4,6 +4,7 @@ public static class TvTimings
 {
     public static readonly TimeSpan StatusProbeTimeout = TimeSpan.FromSeconds(1.5);
     public static readonly TimeSpan WebSocketConnectTimeout = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan WebSocketCloseTimeout = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan PairingPromptTimeout = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan PowerConfirmationInterval = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan PowerConfirmationWindow = TimeSpan.FromSeconds(8);
