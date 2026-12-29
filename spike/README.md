@@ -80,7 +80,18 @@ dotnet spike/TizenSpike/bin/Debug/net8.0/TizenSpike.dll wol $mac
 
 Note whether the TV turns on and how long it takes. Then stop `watch` with Ctrl+C.
 
-## 7. Paste back your results
+## 7. Optional: see how a forgotten pairing looks
+
+With the TV on, remove `StreamDeck2Tizen` from its Device List (see step 3). Then, in the first
+PowerShell window, send a key with the **old** token:
+
+```powershell
+spike key $tv $token KEY_MUTE
+```
+
+Note whether the TV shows a prompt, and copy the printed output. To control the TV again, repeat step 3.
+
+## 8. Paste back your results
 
 ```text
 TV model:
@@ -99,6 +110,8 @@ watch output (the lines around every change, with times):
 
 When I pressed Off (time):
 wol: did the TV turn on, and after how many seconds?
+
+forgotten pairing (optional): did the TV show a prompt? key output (token masked):
 
 Anything else that looked odd:
 ```

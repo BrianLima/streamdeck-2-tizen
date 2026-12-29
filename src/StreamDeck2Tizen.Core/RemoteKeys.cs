@@ -6,8 +6,8 @@ public static class RemoteKeys
 
     public static IReadOnlyList<(string Code, string Label)> Catalog { get; } =
     [
-        ("KEY_VOLUP", "VolumeUp"),
-        ("KEY_VOLDOWN", "VolumeDown"),
+        ("KEY_VOLUP", "Volume Up"),
+        ("KEY_VOLDOWN", "Volume Down"),
         ("KEY_MUTE", "Mute"),
         (Power, "Power"),
         ("KEY_HOME", "Home"),
@@ -22,10 +22,10 @@ public static class RemoteKeys
         ("KEY_PLAY", "Play"),
         ("KEY_PAUSE", "Pause"),
         ("KEY_STOP", "Stop"),
-        ("KEY_FF", "FastForward"),
+        ("KEY_FF", "Fast Forward"),
         ("KEY_REWIND", "Rewind"),
-        ("KEY_CHUP", "ChannelUp"),
-        ("KEY_CHDOWN", "ChannelDown"),
+        ("KEY_CHUP", "Channel Up"),
+        ("KEY_CHDOWN", "Channel Down"),
         ("KEY_HDMI1", "HDMI 1"),
         ("KEY_HDMI2", "HDMI 2"),
         ("KEY_HDMI3", "HDMI 3"),

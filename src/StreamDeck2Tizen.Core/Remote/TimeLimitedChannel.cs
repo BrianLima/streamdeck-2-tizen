@@ -8,10 +8,19 @@ internal sealed class TimeLimitedChannel(IRemoteChannel channel, TimeProvider ti
         WithinAsync(TvTimings.WebSocketConnectTimeout, ct => channel.ConnectAsync(uri, ct), caller);
 
     public Task SendAsync(string text, CancellationToken caller) =>
-        WithinAsync(TvTimings.WebSocketConnectTimeout, ct => channel.SendAsync(text, ct), caller);
+        WithinAsync(TvTimings.WebSocketSendTimeout, ct => channel.SendAsync(text, ct), caller);
 
-    public Task<ChannelEvent> WaitForAnswerAsync(TimeSpan limit, CancellationToken caller) =>
-        WithinAsync(limit, ReadAnswerAsync, caller);
+    public async Task<ChannelEvent> WaitForAnswerAsync(TimeSpan limit, CancellationToken caller)
+    {
+        try
+        {
+            return await WithinAsync(limit, ReadAnswerAsync, caller);
+        }
+        catch (TvUnreachableException e) when (e.InnerException is OperationCanceledException timedOut)
+        {
+            throw TvUnreachableException.ConnectedButSilent(timedOut);
+        }
+    }
 
     // The exchange with the TV is already decided, so a messy goodbye must not change its result.
     public async ValueTask DisposeAsync()

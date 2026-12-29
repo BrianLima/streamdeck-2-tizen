@@ -117,15 +117,29 @@ public sealed class TvRemoteTests
 
     [Fact]
     public async Task Slow_connection_means_the_tv_is_unreachable() =>
-        await AssertUnreachableAfterTheTimeout(new ScriptedRemoteChannel { NeverConnects = true });
+        await AssertUnreachableAfter(TvTimings.WebSocketConnectTimeout, new ScriptedRemoteChannel { NeverConnects = true });
 
     [Fact]
     public async Task Missing_answer_means_the_tv_is_unreachable() =>
-        await AssertUnreachableAfterTheTimeout(new ScriptedRemoteChannel(ChannelMessages.Ready));
+        await AssertUnreachableAfter(TvTimings.WebSocketConnectTimeout, new ScriptedRemoteChannel(ChannelMessages.Ready));
+
+    [Fact]
+    public async Task Silent_tv_is_explained_differently_from_a_failed_connection()
+    {
+        var silent = Press(new ScriptedRemoteChannel(ChannelMessages.Ready));
+        time.Advance(TvTimings.WebSocketConnectTimeout);
+        var silence = await Assert.ThrowsAsync<TvUnreachableException>(() => silent);
+        var failedConnection = await Assert.ThrowsAsync<TvUnreachableException>(
+            () => Press(new ScriptedRemoteChannel { ConnectFailure = new WebSocketException() }));
+
+        Assert.Contains("Allow prompt", silence.Message);
+        Assert.DoesNotContain("Allow prompt", failedConnection.Message);
+    }
 
     [Fact]
     public async Task Stuck_send_means_the_tv_is_unreachable() =>
-        await AssertUnreachableAfterTheTimeout(
+        await AssertUnreachableAfter(
+            TvTimings.WebSocketSendTimeout,
             new ScriptedRemoteChannel(ChannelMessages.Connected(Token)) { NeverFinishesSending = true });
 
     [Fact]
@@ -197,10 +211,10 @@ public sealed class TvRemoteTests
         Assert.True(channel.IsDisposed);
     }
 
-    private async Task AssertUnreachableAfterTheTimeout(ScriptedRemoteChannel channel)
+    private async Task AssertUnreachableAfter(TimeSpan timeout, ScriptedRemoteChannel channel)
     {
         var press = Press(channel);
-        time.Advance(TvTimings.WebSocketConnectTimeout - OneTick);
+        time.Advance(timeout - OneTick);
         Assert.False(press.IsCompleted);
 
         time.Advance(OneTick);
