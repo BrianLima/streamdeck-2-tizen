@@ -1,3 +1,40 @@
+# Build output
 bin/
 obj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+publish/
+
+# IDE and user files
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+
+# Test and coverage results
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+
+# NuGet
+*.nupkg
+*.snupkg
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Stream Deck packages
+*.streamDeckPlugin
+node_modules/
+
+# Local agent scratch
 .superpowers/
